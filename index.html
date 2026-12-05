@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Встреча выпускников — опрос</title>
+<style>
+  :root{
+    --bg:#0f1720; --card:#16212c; --card2:#1b2836; --line:#263446;
+    --text:#eef3f8; --muted:#9fb0c1; --accent:#f0b429; --accent2:#2f81f7;
+    --ok:#3fb984; --no:#e05d5d; --maybe:#e0a63c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:820px;margin:0 auto;padding:18px 16px 60px}
+  header{padding:22px 0 10px}
+  h1{margin:0 0 6px;font-size:26px}
+  .sub{color:var(--muted);margin:0 0 4px}
+  .hint{color:var(--accent);font-size:14px;margin-top:8px}
+  nav{display:flex;gap:8px;margin:18px 0 22px;flex-wrap:wrap}
+  nav a{padding:8px 14px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none;font-size:14px}
+  nav a.active{background:var(--accent2);border-color:var(--accent2)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:19px}
+  label{display:block;font-weight:600;margin:16px 0 6px}
+  .help{font-weight:400;color:var(--muted);font-size:13px;margin-top:2px}
+  input[type=text],textarea,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:11px 12px;font:inherit}
+  textarea{min-height:90px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .opt{position:relative}
+  .opt input{position:absolute;opacity:0;inset:0;cursor:pointer}
+  .opt span{display:inline-block;border:1px solid var(--line);background:var(--card2);border-radius:10px;padding:10px 14px;cursor:pointer}
+  .opt input:checked + span{border-color:var(--accent);background:rgba(240,180,41,.14)}
+  .btn{border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:#1a1a1a}
+  .btn.sec{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .btn.blue{background:var(--accent2);color:#fff}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .err{color:var(--no);font-size:14px;margin-top:10px;min-height:1em}
+  .code{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#0b1219;border:1px solid var(--line);
+    color:#cfe3f8;border-radius:10px;padding:12px;min-height:110px;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .tablewrap{overflow-x:auto}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .stat b{display:block;font-size:24px}
+  .stat span{color:var(--muted);font-size:13px}
+  .tag{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;border:1px solid var(--line)}
+  .tag.ok{color:var(--ok);border-color:#2c6b4f}
+  .tag.no{color:var(--no);border-color:#7a3636}
+  .tag.maybe{color:var(--maybe);border-color:#7a5f2a}
+  .muted{color:var(--muted);font-size:13px}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--muted)}
+  footer{color:var(--muted);font-size:12px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="cfgTitle">Встреча выпускников</h1>
+    <p class="sub" id="cfgSub"></p>
+    <p class="hint" id="cfgHint"></p>
+  </header>
+
+  <nav>
+    <a href="#/" id="navSurvey">Анкета</a>
+    <a href="#/results" id="navResults">Итоги (для организатора)</a>
+  </nav>
+
+  <!-- ================= АНКЕТА ================= -->
+  <section id="viewSurvey">
+    <form class="card" id="form" autocomplete="on">
+      <h2>Пара вопросов, чтобы собрать всех</h2>
+      <p class="muted">Займёт минуту. Ответ автоматически попадёт организатору в сводку — присылать что-то никому не нужно.</p>
+
+      <label for="name">Имя и фамилия
+        <span class="help">Как тебя искать в списке одноклассников</span>
+      </label>
+      <input type="text" id="name" placeholder="Например: Иван Петров">
+
+      <label for="contact">Телефон или @telegram
+        <span class="help">Нужно, чтобы не перепутать людей и написать по деталям</span>
+      </label>
+      <input type="text" id="contact" placeholder="+7 900 000-00-00 или @nickname">
+
+      <label>Живёшь в Калининграде?</label>
+      <div class="opts" data-group="kal">
+        <label class="opt"><input type="radio" name="kal" value="yes"><span>Да, в Калининграде</span></label>
+        <label class="opt"><input type="radio" name="kal" value="no"><span>Нет, в другом городе</span></label>
+        <label class="opt"><input type="radio" name="kal" value="move"><span>Планирую переезд / часто бываю</span></label>
+      </div>
+      <div id="cityWrap" hidden>
+        <label for="city">Какой город</label>
+        <input type="text" id="city" placeholder="Город, страна">
+      </div>
+
+      <label>Придёшь на встречу?</label>
+      <div class="opts" data-group="attend">
+        <label class="opt"><input type="radio" name="attend" value="yes"><span>Да, приду</span></label>
+        <label class="opt"><input type="radio" name="attend" value="maybe"><span>Пока не решил(а)</span></label>
+        <label class="opt"><input type="radio" name="attend" value="no"><span>Не смогу</span></label>
+      </div>
+
+      <label>Какие даты вокруг Нового года тебе подходят? <span class="help">можно несколько</span></label>
+      <div class="opts" data-group="ng">
+        <label class="opt"><input type="checkbox" name="ng" value="dec"><span>30–31 декабря</span></label>
+        <label class="opt"><input type="checkbox" name="ng" value="jan"><span>1–3 января</span></label>
+        <label class="opt"><input type="checkbox" name="ng" value="other"><span>Другие даты</span></label>
+        <label class="opt"><input type="checkbox" name="ng" value="any"><span>Мне в принципе удобно</span></label>
+      </div>
+      <div id="ngDatesWrap" hidden>
+        <label for="ngDates">Какие даты удобнее</label>
+        <input type="text" id="ngDates" placeholder="например: 5–7 января, выходные">
+      </div>
+
+      <label for="guests">С кем придёшь</label>
+      <select id="guests">
+        <option value="0">Один(а)</option>
+        <option value="1">Плюс один (пара/супруг(а))</option>
+        <option value="2">С семьёй (2 гостя)</option>
+        <option value="unknown">Пока не знаю</option>
+      </select>
+
+      <label for="comment">Комментарий: место, формат, что хочешь сказать</label>
+      <textarea id="comment" placeholder="Например: лучше без банкетного зала, или «могу помочь с площадкой»"></textarea>
+
+      <div class="row">
+        <button class="btn" type="submit">Отправить ответ</button>
+        <button class="btn sec" type="button" id="clearMine">Стереть мой ответ на этом устройстве</button>
+      </div>
+      <div class="err" id="formErr"></div>
+    </form>
+  </section>
+
+  <!-- ================= СПАСИБО / КОД ================= -->
+  <section id="viewThanks" hidden>
+    <div class="card">
+      <h2 id="thanksTitle">Спасибо! Ответ отправлен</h2>
+      <p class="muted" id="thanksWho"></p>
+      <div id="thanksCodeBlock">
+        <p class="muted">Скопируй код ниже и отправь его <b id="orgName">организатору</b> в общий чат класса. По этому коду твой учтён в сводке.</p>
+        <textarea class="code" id="codeOut" readonly></textarea>
+        <div class="row">
+          <button class="btn" id="copyBtn" type="button">Скопировать код</button>
+          <a class="btn blue" id="shareTg" href="#" target="_blank" rel="noopener">Отправить в Telegram</a>
+          <a class="btn sec" id="shareWa" href="#" target="_blank" rel="noopener">Отправить в WhatsApp</a>
+        </div>
+      </div>
+      <p class="muted" id="thanksRemoteNote" hidden>Твой ответ учтён в сводке организатора. Если что-то захочешь поменять — нажми «Изменить мой ответ».</p>
+      <div class="row">
+        <button class="btn sec" id="editBtn" type="button">Изменить мой ответ</button>
+        <button class="btn sec" id="anotherBtn" type="button">Заполнить за ещё одного человека</button>
+      </div>
+      <div class="err" id="copyNote"></div>
+      <details>
+        <summary>Что именно я ответил(а)</summary>
+        <div class="tablewrap" id="mineTable"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= ИТОГИ ================= -->
+  <section id="viewResults" hidden>
+    <div class="card">
+      <h2>Сводка по ответам</h2>
+      <p class="muted">Ответы подгружаются из таблицы автоматически. Кнопка «Обновить» перечитывает таблицу. Ручной ввод кодов из чата тоже работает.</p>
+      <textarea class="code" id="paste" placeholder="VST1-...&#10;VST1-..."></textarea>
+      <div class="row">
+        <button class="btn" id="addBtn" type="button">Добавить в сводку</button>
+        <button class="btn blue" id="refreshBtn" type="button">Обновить из таблицы</button>
+        <button class="btn sec" id="clearResults" type="button">Очистить весь список</button>
+      </div>
+      <div class="err" id="resErr"></div>
+    </div>
+
+    <div class="card">
+      <div class="stats" id="stats"></div>
+      <div class="row">
+        <button class="btn sec" id="csvBtn" type="button">Скачать CSV (Excel)</button>
+        <button class="btn sec" id="jsonBtn" type="button">Скачать JSON</button>
+        <button class="btn sec" id="codesBtn" type="button">Скопировать все коды</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>В Калининграде</h2>
+      <div class="tablewrap" id="tableKal"></div>
+    </div>
+
+    <div class="card">
+      <h2>Не в Калининграде</h2>
+      <div class="tablewrap" id="tableOut"></div>
+    </div>
+
+    <div class="card">
+      <h2>Доступность в районе Нового года</h2>
+      <div class="tablewrap" id="tableNg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Согласие прийти</h2>
+      <div class="tablewrap" id="tableAttend"></div>
+    </div>
+
+    <div class="card">
+      <h2>Все ответы</h2>
+      <div class="tablewrap" id="tableAll"></div>
+    </div>
+
+    <details class="card">
+      <summary>Недостающие: сверка со списком класса</summary>
+      <p class="muted">Вставь список одноклассников (по одному имени в строку) — покажу, кто ещё не ответил.</p>
+      <textarea class="code" id="roster" placeholder="Иван Петров&#10;Мария Сидорова"></textarea>
+      <div class="row"><button class="btn sec" id="rosterBtn" type="button">Проверить список</button></div>
+      <div id="rosterOut"></div>
+    </details>
+  </section>
+
+  <footer>Опросник встречи выпускников. Ответы хранятся в таблице организатора; резервная копия — на этом устройстве.</footer>
+</div>
+
+<script>
+/* ================= НАСТРОЙКА (меняй только этот блок) ================= */
+const CONFIG = {
+  title: "Встреча выпускников",
+  subtitle: "Опрос: кто в Калининграде, кто доступен в новогодние дни и кто придёт",
+  eventHint: "Ориентировочное окно встречи: 30 декабря — 3 января. Точные дату и ресторан подтвердим по ответам.",
+  organizerName: "организатору",        // например: "Сергею"
+  organizerContact: "",                 // например: "t.me/sergey" или "+7 900 ..."
+  codePrefix: "VST1-",
+  myKey: "vstrecha_mine_v1",
+  resultsKey: "vstrecha_results_v1",
+
+  // Автоприём ответов. Пусто = работает старая схема с кодами.
+  // Заполни двумя URL из Google Apps Script (инструкция в README.md):
+  //   collectUrl — POST-адрес (doPost), readUrl — GET-адрес (doGet) для страницы «Итоги».
+  collectUrl: "",
+  readUrl: ""
+};
+
+/* ================= УТИЛИТЫ ================= */
+const $ = (id) => document.getElementById(id);
+
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function b64urlEncode(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+
+function b64urlDecode(s){
+  let t = s.replace(/-/g,"+").replace(/_/g,"/");
+  while (t.length % 4) t += "=";
+  const bin = atob(t);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function encodeAnswer(rec){
+  return CONFIG.codePrefix + b64urlEncode(JSON.stringify(rec));
+}
+
+function decodeAnswer(token){
+  let s = token.trim();
+  if (!s) return null;
+  if (s.startsWith(CONFIG.codePrefix)) s = s.slice(CONFIG.codePrefix.length);
+  if (s.startsWith("{")) {
+    try { return normalize(JSON.parse(s)); } catch (e) { return null; }
+  }
+  try { return normalize(JSON.parse(b64urlDecode(s))); } catch (e) { return null; }
+}
+
+function normalize(r){
+  if (!r || typeof r !== "object" || !r.name) return null;
+  const ng = Array.isArray(r.ng) ? r.ng.filter(v => ["dec","jan","other","any"].includes(v)) : [];
+  return {
+    id: String(r.id || ("k" + Date.now() + Math.random().toString(36).slice(2,7))),
+    ts: Number(r.ts) || Date.now(),
+    name: String(r.name).trim(),
+    contact: String(r.contact || "").trim(),
+    kal: ["yes","no","move"].includes(r.kal) ? r.kal : "yes",
+    city: String(r.city || "").trim(),
+    attend: ["yes","maybe","no"].includes(r.attend) ? r.attend : "maybe",
+    ng: ng,
+    ngDates: String(r.ngDates || "").trim(),
+    guests: ["0","1","2","unknown"].includes(String(r.guests)) ? String(r.guests) : "unknown",
+    comment: String(r.comment || "").trim()
+  };
+}
+
+function readLS(key, fallback){
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch (e) { return fallback; }
+}
+
+function writeLS(key, value){
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+
+/* ================= КЛЮЧ ЧЕЛОВЕКА (убирает дубли) ================= */
+function personKey(r){
+  const c = r.contact.toLowerCase().replace(/[^a-zа-я0-9]/gi,"");
+  if (c) return "c:" + c;
+  return "n:" + r.name.toLowerCase().replace(/\s+/g," ").trim();
+}
+
+function mergeRecords(existing, incoming){
+  const map = new Map();
+  for (const r of existing) { const rec = normalize(r); if (rec) map.set(personKey(rec), rec); }
+  let added = 0, updated = 0;
+  for (const r of incoming) {
+    const rec = normalize(r);
+    if (!rec) continue;
+    const key = personKey(rec);
+    const prev = map.get(key);
+    if (!prev) { map.set(key, rec); added++; }
+    else if (rec.ts >= prev.ts) { map.set(key, rec); updated++; }
+  }
+  const list = [...map.values()].sort((a,b) => a.name.localeCompare(b.name, "ru"));
+  return { list, added, updated };
+}
+
+/* ================= АНКЕТА ================= */
+const form = $("form");
+
+function toggleAuxFields(){
+  const kal = form.querySelector('input[name=kal]:checked');
+  $("cityWrap").hidden = !(kal && kal.value === "no");
+  const ngOther = form.querySelector('input[name=ng][value=other]');
+  $("ngDatesWrap").hidden = !(ngOther && ngOther.checked);
+}
+
+form.addEventListener("change", toggleAuxFields);
+
+function readForm(){
+  const kalInput = form.querySelector('input[name=kal]:checked');
+  const attendInput = form.querySelector('input[name=attend]:checked');
+  const ng = [...form.querySelectorAll('input[name=ng]:checked')].map(i => i.value);
+  return normalize({
+    id: "k" + Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+    ts: Date.now(),
+    name: $("name").value,
+    contact: $("contact").value,
+    kal: kalInput ? kalInput.value : "",
+    city: $("city").value,
+    attend: attendInput ? attendInput.value : "",
+    ng: ng,
+    ngDates: $("ngDates").value,
+    guests: $("guests").value,
+    comment: $("comment").value
+  });
+}
+
+function prefill(rec){
+  $("name").value = rec.name;
+  $("contact").value = rec.contact;
+  const kal = form.querySelector('input[name=kal][value=' + rec.kal + ']');
+  if (kal) kal.checked = true;
+  $("city").value = rec.city;
+  const attend = form.querySelector('input[name=attend][value=' + rec.attend + ']');
+  if (attend) attend.checked = true;
+  form.querySelectorAll('input[name=ng]').forEach(i => { i.checked = rec.ng.includes(i.value); });
+  $("ngDates").value = rec.ngDates;
+  $("guests").value = rec.guests;
+  $("comment").value = rec.comment;
+  toggleAuxFields();
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const err = $("formErr");
+  const rec = readForm();
+  if (!$("name").value.trim()) { err.textContent = "Укажи имя — иначе непонятно, кто ответил."; return; }
+  if (!$("contact").value.trim()) { err.textContent = "Укажи телефон или @telegram."; return; }
+  if (!$("city").value.trim() && form.querySelector('input[name=kal][value=no]').checked) {
+    err.textContent = "Напиши, в каком городе ты живёшь."; return;
+  }
+  err.textContent = "";
+  const mine = readLS(CONFIG.myKey, []);
+  const edited = mine.some(m => m.id === rec.id);
+  const byKey = new Map(mine.map(m => [personKey(m), m]));
+  byKey.set(personKey(rec), rec);
+  writeLS(CONFIG.myKey, [...byKey.values()]);
+  sendToServer(rec, edited);
+});
+
+/* ================= ОТПРАВКА ОТВЕТА НА СЕРВЕР (Apps Script) ================= */
+async function sendToServer(rec, edited){
+  if (!CONFIG.collectUrl) { showThanks(rec, edited); return; }
+  const payload = JSON.stringify({ type: "answer", rec: rec });
+  try {
+    await fetch(CONFIG.collectUrl, {
+      method: "POST",
+      mode: "no-cors",                       // Apps Script не даёт читать ответ; важна сама доставка
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: payload
+    });
+    showThanks(rec, edited, true);
+  } catch (e) {
+    // Сети нет — ответ сохранён локально, покажем код как резерв.
+    showThanks(rec, edited, false, "Не получилось отправить автоматически (проверь интернет). Ответ сохранён на устройстве — отправь код организатору, или нажми «Изменить» и попробуй снова.");
+  }
+}
+
+/* ================= ЗАГРУЗКА ОТВЕТОВ ИЗ ТАБЛИЦЫ (Apps Script) ================= */
+async function loadFromServer(){
+  if (!CONFIG.readUrl) return { ok: false, empty: true };
+  try {
+    const res = await fetch(CONFIG.readUrl, { method: "GET" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const incoming = Array.isArray(data) ? data : (Array.isArray(data.recs) ? data.recs : []);
+    const merged = mergeRecords(resultsList(), incoming);
+    writeLS(CONFIG.resultsKey, merged.list);
+    return { ok: true, count: merged.list.length, added: merged.added, updated: merged.updated };
+  } catch (e) {
+    return { ok: false, empty: false, error: String(e && e.message || e) };
+  }
+}
+
+$("refreshBtn").addEventListener("click", async () => {
+  $("resErr").textContent = "Обновляю…";
+  const r = await loadFromServer();
+  if (r.ok) {
+    $("resErr").textContent = "Таблица прочитана: " + r.count + " ответов (новых " + r.added + ", обновлено " + r.updated + ").";
+    renderResults();
+  } else if (r.empty) {
+    $("resErr").textContent = "Автозагрузка не настроена: заполни readUrl в CONFIG (инструкция в README.md).";
+  } else {
+    $("resErr").textContent = "Не получилось прочитать таблицу: " + r.error;
+  }
+});
+
+$("clearMine").addEventListener("click", () => {
+  writeLS(CONFIG.myKey, []);
+  form.reset();
+  toggleAuxFields();
+  $("formErr").textContent = "Мой ответ стёрт на этом устройстве.";
+  location.hash = "#/";
+});
+
+/* ================= ЭКРАН «СПАСИБО» ================= */
+let currentRec = null;
+
+function showThanks(rec, edited, remote, note){
+  currentRec = rec;
+  const code = encodeAnswer(rec);
+  $("viewSurvey").hidden = true;
+  $("viewResults").hidden = true;
+  $("viewThanks").hidden = false;
+  const autoMode = !!(CONFIG.collectUrl);
+  const showCode = autoMode && !remote;   // при автоприёме код нужен только как резерв
+  $("thanksCodeBlock").hidden = !showCode;
+  $("thanksRemoteNote").hidden = !(autoMode && remote);
+  $("thanksTitle").textContent = (autoMode && remote) ? "Спасибо! Ответ отправлен" : (edited ? "Ответ обновлён" : "Спасибо! Ответ готов");
+  $("thanksWho").textContent = rec.name + (rec.contact ? " · " + rec.contact : "");
+  $("orgName").textContent = CONFIG.organizerName || "организатору";
+  $("codeOut").value = code;
+  const text = "Мой ответ на опрос про встречу выпускников: " + code;
+  $("shareTg").href = "https://t.me/share/url?url=&text=" + encodeURIComponent(text);
+  $("shareWa").href = "https://wa.me/?text=" + encodeURIComponent(text);
+  $("copyNote").textContent = note || "";
+  $("mineTable").innerHTML = renderTable([rec], true);
+}
+
+$("copyBtn").addEventListener("click", async () => {
+  const ok = await copyText($("codeOut").value);
+  $("copyNote").textContent = ok ? "Скопировано." : "Не вышло автоматически — выдели код и скопируй вручную (Ctrl+C).";
+});
+
+$("editBtn").addEventListener("click", () => {
+  if (!currentRec) return;
+  prefill(currentRec);
+  $("viewThanks").hidden = true;
+  $("viewSurvey").hidden = false;
+  window.scrollTo(0,0);
+});
+
+$("anotherBtn").addEventListener("click", () => {
+  form.reset();
+  toggleAuxFields();
+  $("formErr").textContent = "";
+  $("viewThanks").hidden = true;
+  $("viewSurvey").hidden = false;
+  window.scrollTo(0,0);
+});
+
+async function copyText(text){
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch (e) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+
+/* ================= ИТОГИ ================= */
+const ATTEND_LABEL = { yes: "Придёт", maybe: "Не решил(а)", no: "Не придёт" };
+const ATTEND_CLASS = { yes: "ok", maybe: "maybe", no: "no" };
+const NG_LABEL = { dec: "30–31 дек", jan: "1–3 янв", other: "другие даты", any: "в принципе удобно" };
+const KAL_LABEL = { yes: "Калининград", move: "Бываю / переезд", no: "Другой город" };
+
+function resultsList(){ return readLS(CONFIG.resultsKey, []).map(normalize).filter(Boolean); }
+
+function parsePasted(text){
+  const tokens = text.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+  const out = []; let bad = 0;
+  for (const t of tokens) {
+    const rec = decodeAnswer(t);
+    if (rec) out.push(rec); else bad++;
+  }
+  return { out, bad, tokens: tokens.length };
+}
+
+$("addBtn").addEventListener("click", () => {
+  const pasted = $("paste").value;
+  if (!pasted.trim()) { $("resErr").textContent = "Пусто: вставь хотя бы один код."; return; }
+  const { out, bad, tokens } = parsePasted(pasted);
+  if (!out.length) { $("resErr").textContent = "Ни один код не читается. Передай код целиком, без пробелов."; return; }
+  const merged = mergeRecords(resultsList(), out);
+  writeLS(CONFIG.resultsKey, merged.list);
+  $("paste").value = "";
+  $("resErr").textContent = "Добавлено " + merged.added + ", обновлено " + merged.updated +
+    (bad ? ", не распознано строк: " + bad : "");
+  renderResults();
+});
+
+$("clearResults").addEventListener("click", () => {
+  writeLS(CONFIG.resultsKey, []);
+  renderResults();
+  $("resErr").textContent = "Список очищен.";
+});
+
+$("codesBtn").addEventListener("click", async () => {
+  const codes = resultsList().map(encodeAnswer).join("\n");
+  const ok = await copyText(codes);
+  $("resErr").textContent = ok ? "Все коды скопированы." : "Скопируй сводку кнопкой «Скачать JSON».";
+});
+
+$("csvBtn").addEventListener("click", () => {
+  const rows = [
+    ["Имя","Контакт","Калининград","Город","Придёт","Даты НГ","Удобные даты","Гостей","Комментарий","Дата ответа"]
+  ];
+  for (const r of resultsList()) {
+    rows.push([
+      r.name, r.contact, KAL_LABEL[r.kal], r.city || (r.kal === "yes" ? "Калининград" : ""),
+      ATTEND_LABEL[r.attend], r.ng.map(v => NG_LABEL[v]).join(" + "), r.ngDates,
+      r.guests === "unknown" ? "не знаю" : r.guests, r.comment, new Date(r.ts).toLocaleString("ru-RU")
+    ]);
+  }
+  const csv = "\uFEFF" + rows.map(row => row.map(csvCell).join(";")).join("\r\n");
+  downloadBlob(csv, "vstrecha-vypusnikov.csv", "text/csv;charset=utf-8");
+});
+
+function csvCell(v){
+  const s = String(v == null ? "" : v);
+  return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+}
+
+$("jsonBtn").addEventListener("click", () => {
+  downloadBlob(JSON.stringify(resultsList(), null, 2), "vstrecha-vypusnikov.json", "application/json;charset=utf-8");
+});
+
+function downloadBlob(content, filename, type){
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function renderTable(rows, short){
+  if (!rows.length) return '<p class="muted">Пока никого.</p>';
+  const head = short
+    ? "<tr><th>Вопрос</th><th>Ответ</th></tr>"
+    : "<tr><th>Имя</th><th>Контакт</th><th>Где живёт</th><th>Придёт</th><th>Даты НГ</th><th>Гостей</th></tr>";
+  if (short) {
+    const r = rows[0];
+    const body = [
+      ["Имя", r.name],
+      ["Контакт", r.contact],
+      ["Где живёт", KAL_LABEL[r.kal] + (r.city ? " — " + r.city : "")],
+      ["Придёт", ATTEND_LABEL[r.attend]],
+      ["Даты НГ", (r.ng.map(v => NG_LABEL[v]).join(", ") || "не указал") + (r.ngDates ? " (" + r.ngDates + ")" : "")],
+      ["С кем", r.guests === "unknown" ? "не знает" : r.guests + " гост(я/ов)"],
+      ["Комментарий", r.comment || "—"]
+    ];
+    return "<table>" + head + body.map(p => "<tr><td>" + esc(p[0]) + "</td><td>" + esc(p[1]) + "</td></tr>").join("") + "</table>";
+  }
+  const body = rows.map(r =>
+    "<tr><td>" + esc(r.name) + "</td><td>" + esc(r.contact) + "</td>" +
+    "<td>" + esc(KAL_LABEL[r.kal] + (r.kal !== "yes" && r.city ? " — " + r.city : "")) + "</td>" +
+    '<td><span class="tag ' + ATTEND_CLASS[r.attend] + '">' + ATTEND_LABEL[r.attend] + "</span></td>" +
+    "<td>" + esc((r.ng.map(v => NG_LABEL[v]).join(", ") || "—") + (r.ngDates ? " (" + r.ngDates + ")" : "")) + "</td>" +
+    "<td>" + esc(r.guests === "unknown" ? "?" : r.guests) + "</td></tr>"
+  ).join("");
+  return "<table>" + head + body + "</table>";
+}
+
+function renderResults(){
+  const list = resultsList();
+  const kal = list.filter(r => r.kal !== "no");
+  const out = list.filter(r => r.kal === "no");
+  const dec = list.filter(r => r.ng.includes("dec") || r.ng.includes("any"));
+  const jan = list.filter(r => r.ng.includes("jan") || r.ng.includes("any"));
+  const anyDay = list.filter(r => r.ng.length > 0);
+  const yes = list.filter(r => r.attend === "yes");
+  const maybe = list.filter(r => r.attend === "maybe");
+  const no = list.filter(r => r.attend === "no");
+  const guests = yes.reduce((s, r) => s + (r.guests === "unknown" ? 0 : Number(r.guests)), 0);
+
+  $("stats").innerHTML = [
+    stat(list.length, "всего ответов"),
+    stat(yes.length, "придут"),
+    stat(maybe.length, "не решили"),
+    stat(no.length, "не придут"),
+    stat(kal.length, "в Калининграде"),
+    stat(out.length, "другие города"),
+    stat(dec.length, "могут 30–31 дек"),
+    stat(jan.length, "могут 1–3 янв"),
+    stat(yes.length + guests, "мест с гостями (≈)")
+  ].join("");
+
+  $("tableKal").innerHTML = renderTable(kal, false);
+  $("tableOut").innerHTML = renderTable(out, false);
+  $("tableNg").innerHTML = ngTable(list);
+  $("tableAttend").innerHTML = renderTable([...yes, ...maybe, ...no], false);
+  $("tableAll").innerHTML = renderTable(list, false);
+  renderRoster();
+}
+
+function ngTable(list){
+  const groups = [
+    ["dec", "30–31 декабря"],
+    ["jan", "1–3 января"],
+    ["other", "Другие даты"],
+    ["none", "Даты не указаны"]
+  ];
+  const rows = groups.map(([g, label]) => {
+    const people = g === "none"
+      ? list.filter(r => !r.ng.length)
+      : list.filter(r => r.ng.includes(g) || (g !== "other" && r.ng.includes("any")));
+    return "<tr><td><b>" + label + "</b><br><span class='muted'>" + people.length + " чел.</span></td><td>" +
+      (people.map(r => esc(r.name) + (r.ngDates && g === "other" ? " (" + esc(r.ngDates) + ")" : "")).join(", ") || "—") +
+      "</td></tr>";
+  }).join("");
+  return "<table><tr><th>Окно</th><th>Кто</th></tr>" + rows + "</table>";
+}
+
+function stat(n, label){
+  return '<div class="stat"><b>' + n + "</b><span>" + esc(label) + "</span></div>";
+}
+
+/* ---- сверка со списком класса ---- */
+$("rosterBtn").addEventListener("click", () => {
+  try { localStorage.setItem("vstrecha_roster_v1", $("roster").value); } catch (e) {}
+  renderRoster();
+});
+
+function nameTokens(s){
+  return s.toLowerCase().replace(/ё/g,"е").split(/[^a-zа-я]+/i).filter(t => t.length >= 3);
+}
+
+function renderRoster(){
+  let roster = "";
+  try { roster = localStorage.getItem("vstrecha_roster_v1") || ""; } catch (e) {}
+  if (!$("roster").value && roster) $("roster").value = roster;
+  const names = roster.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  if (!names.length) { $("rosterOut").innerHTML = '<p class="muted">Список пуст.</p>'; return; }
+  const list = resultsList();
+  const answered = names.filter(n => {
+    const t = nameTokens(n);
+    return list.some(r => {
+      const rn = nameTokens(r.name);
+      const rc = r.contact.toLowerCase();
+      const norm = n.toLowerCase().replace(/\s+/g," ").trim();
+      return rn.join(" ").includes(norm) || norm.includes(rn.join(" ")) ||
+             (rc && rc.replace(/\s/g,"") === n.replace(/\D/g,"") && n.replace(/\D/g,"").length > 6) ||
+             (t.length && t.every(x => rn.includes(x)));
+    });
+  });
+  const missing = names.filter(n => !answered.includes(n));
+  $("rosterOut").innerHTML =
+    '<p class="muted">Из ' + names.length + " имён ответил(о) " + answered.length + ".</p>" +
+    "<h3 style='font-size:16px'>Не ответили (" + missing.length + ")</h3>" +
+    (missing.length ? "<p>" + missing.map(esc).join(", ") + "</p>" : "<p class='muted'>Ответили все.</p>");
+}
+
+/* ================= НАВИГАЦИЯ ================= */
+function route(){
+  const h = location.hash;
+  const isResults = h.startsWith("#/results");
+  $("navResults").classList.toggle("active", isResults);
+  $("navSurvey").classList.toggle("active", !isResults);
+  $("viewResults").hidden = !isResults;
+  if (isResults) {
+    $("viewSurvey").hidden = true;
+    $("viewThanks").hidden = true;
+    renderResults();
+    if (CONFIG.readUrl && !resultsList().length) {
+      $("resErr").textContent = "Читаю таблицу…";
+      loadFromServer().then(r => {
+        if (r.ok) { $("resErr").textContent = "Таблица прочитана: " + r.count + " ответов."; renderResults(); }
+        else $("resErr").textContent = "Таблица пока не читается: " + (r.error || "неизвестная ошибка");
+      });
+    }
+    return;
+  }
+  const mine = readLS(CONFIG.myKey, []).map(normalize).filter(Boolean);
+  if (mine.length) { showThanks(mine[mine.length - 1], true); return; }
+  $("viewThanks").hidden = true;
+  $("viewSurvey").hidden = false;
+}
+
+window.addEventListener("hashchange", route);
+
+/* ================= СТАРТ ================= */
+$("cfgTitle").textContent = CONFIG.title;
+$("cfgSub").textContent = CONFIG.subtitle;
+$("cfgHint").textContent = CONFIG.eventHint;
+document.title = CONFIG.title + " — опрос";
+toggleAuxFields();
+route();
+</script>
+</body>
+</html>

@@ -74,7 +74,7 @@
   <section id="viewSurvey">
     <form class="card" id="form" autocomplete="on">
       <h2>Пара вопросов, чтобы собрать всех</h2>
-      <p class="muted">Займёт минуту. Ответ автоматически попадёт организатору в сводку — присылать что-то никому не нужно.</p>
+      <p class="muted" id="formIntro">Займёт минуту. Ответ автоматически попадёт организатору в сводку — присылать что-то никому не нужно.</p>
 
       <label for="name">Имя и фамилия
         <span class="help">Как тебя искать в списке одноклассников</span>
@@ -740,6 +740,11 @@ window.addEventListener("hashchange", route);
 $("cfgTitle").textContent = CONFIG.title;
 $("cfgSub").textContent = CONFIG.subtitle;
 $("cfgHint").textContent = CONFIG.eventHint;
+if (!CONFIG.collectUrl) {
+  // Автоприём не настроен — показываем резервную схему с кодом.
+  $("formIntro").textContent = "Займёт минуту. В конце получишь короткий код — пришли его организатору в общий чат или лично.";
+  form.querySelector("button[type=submit]").textContent = "Готово — показать код ответа";
+}
 document.title = CONFIG.title + " — опрос";
 toggleAuxFields();
 route();

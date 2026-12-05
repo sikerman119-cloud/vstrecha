@@ -88,6 +88,10 @@ function check(label, cond, extra) {
 
 const { encodeAnswer, decodeAnswer, normalize, mergeRecords, parsePasted, csvCell, resultsList, renderResults, route, CONFIG } = api;
 
+// В репозитории collectUrl уже заполнен; старые проверки идут в режиме «без сервера».
+CONFIG.collectUrl = "";
+CONFIG.readUrl = "";
+
 // 1. Код ответа: кириллица, повторный разбор
 const rec = normalize({
   id: "k1", ts: 1000, name: "Иван Петров", contact: "+7 900 111-22-33",

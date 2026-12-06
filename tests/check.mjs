@@ -62,6 +62,7 @@ class LS {
   removeItem(k) { this.map.delete(k); }
 }
 const localStorage = new LS();
+const sessionStorage = new LS();
 const location = { hash: "#/" };
 const window = { isSecureContext: false, addEventListener() {}, scrollTo() {} };
 const navigator = {};
@@ -73,10 +74,10 @@ const fetchMock = (url, opts) => fetchHolder.fn(url, opts);
 /* ---------- исполнение скрипта страницы ---------- */
 const harness = { api: {} };
 const run = new Function(
-  "document", "window", "location", "localStorage", "navigator", "fetch", "harness",
+  "document", "window", "location", "localStorage", "sessionStorage", "navigator", "fetch", "harness",
   src + "\n;harness.api={encodeAnswer,decodeAnswer,normalize,mergeRecords,parsePasted,csvCell,nameTokens,resultsList,renderResults,route,showThanks,sendToServer,loadFromServer,setDays,dayCounts,dayLabel,renderCal,CONFIG,form};"
 );
-run(document, window, location, localStorage, navigator, fetchMock, harness);
+run(document, window, location, localStorage, sessionStorage, navigator, fetchMock, harness);
 const api = harness.api;
 
 /* ---------- проверки ---------- */
@@ -157,6 +158,13 @@ check("в сводке 3 разных человека", list.length === 3, "len
 // 7. Сводка и группы
 location.hash = "#/results";
 route();
+check("без пароля итоги закрыты", el("orgGate").hidden === false && el("orgContent").hidden === true);
+el("orgPassInput").value = "неверный";
+handlers["orgUnlockBtn:click"]();
+check("неверный пароль не открывает итоги", el("orgContent").hidden === true && el("orgErr").textContent.includes("Неверный"), el("orgErr").textContent);
+el("orgPassInput").value = CONFIG.orgPass;
+handlers["orgUnlockBtn:click"]();
+check("верный пароль открывает итоги", el("orgContent").hidden === false && el("orgGate").hidden === true);
 check("таблица «В Калининграде» содержит Олю", el("tableKal").innerHTML.includes("Оля"));
 check("таблица «Не в Калининграде» содержит Ригу", el("tableOut").innerHTML.includes("Рига"));
 check("статистика отрисована", el("stats").innerHTML.includes("в Калининграде") && el("stats").innerHTML.includes("придут"));

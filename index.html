@@ -179,6 +179,17 @@
 
   <!-- ================= ИТОГИ ================= -->
   <section id="viewResults" hidden>
+    <div class="card" id="orgGate">
+      <h2>Вкладка организатора</h2>
+      <p class="muted">Эта вкладка закрыта паролем.</p>
+      <input id="orgPassInput" type="password" placeholder="Пароль" autocomplete="current-password">
+      <div class="row">
+        <button class="btn" id="orgUnlockBtn" type="button">Войти</button>
+      </div>
+      <div class="err" id="orgErr"></div>
+    </div>
+
+    <div id="orgContent" hidden>
     <div class="card">
       <h2>Сводка по ответам</h2>
       <p class="muted">Ответы подгружаются из таблицы автоматически. Кнопка «Обновить» перечитывает таблицу. Ручной ввод кодов из чата тоже работает.</p>
@@ -238,6 +249,7 @@
       <div class="row"><button class="btn sec" id="rosterBtn" type="button">Проверить список</button></div>
       <div id="rosterOut"></div>
     </details>
+    </div>
   </section>
 
   <footer>Опросник встречи выпускников. Ответы хранятся в таблице организатора; резервная копия — на этом устройстве.</footer>
@@ -253,6 +265,8 @@ const CONFIG = {
   organizerContact: "",                 // например: "t.me/sergey" или "+7 900 ..."
   codePrefix: "VST1-",
   myKey: "vstrecha_mine_v1",
+  orgKey: "vstrecha_org_ok",
+  orgPass: "Kln2027!",
   resultsKey: "vstrecha_results_v1",
 
   // Автоприём ответов. Пусто = работает старая схема с кодами.
@@ -837,6 +851,26 @@ function renderRoster(){
 }
 
 /* ================= НАВИГАЦИЯ ================= */
+function orgUnlocked(){
+  try { return sessionStorage.getItem(CONFIG.orgKey) === "1"; } catch (e) { return false; }
+}
+
+function unlockOrg(){
+  const input = $("orgPassInput");
+  if (input.value === CONFIG.orgPass) {
+    try { sessionStorage.setItem(CONFIG.orgKey, "1"); } catch (e) {}
+    $("orgErr").textContent = "";
+    input.value = "";
+    route();
+  } else {
+    $("orgErr").textContent = "Неверный пароль.";
+    input.select();
+  }
+}
+
+$("orgUnlockBtn").addEventListener("click", unlockOrg);
+$("orgPassInput").addEventListener("keydown", (e) => { if (e.key === "Enter") unlockOrg(); });
+
 function route(){
   const h = location.hash;
   const isResults = h.startsWith("#/results");
@@ -846,6 +880,10 @@ function route(){
   if (isResults) {
     $("viewSurvey").hidden = true;
     $("viewThanks").hidden = true;
+    const unlocked = orgUnlocked();
+    $("orgGate").hidden = unlocked;
+    $("orgContent").hidden = !unlocked;
+    if (!unlocked) { $("orgPassInput").focus(); return; }
     renderResults();
     if (CONFIG.readUrl && !resultsList().length) {
       $("resErr").textContent = "Читаю таблицу…";

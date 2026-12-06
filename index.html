@@ -52,6 +52,17 @@
   .tag.no{color:var(--no);border-color:#7a3636}
   .tag.maybe{color:var(--maybe);border-color:#7a5f2a}
   .muted{color:var(--muted);font-size:13px}
+  .cal{display:flex;flex-wrap:wrap;gap:18px;margin-top:8px}
+  .calmonth{flex:1 1 260px;min-width:250px}
+  .calmonth h4{margin:0 0 6px;font-size:14px;color:var(--muted);font-weight:600}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .caldow{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}
+  .calday{border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:8px;padding:7px 0;font-size:13px;cursor:pointer;text-align:center}
+  .calday:hover{border-color:var(--accent)}
+  .calday.sel{background:var(--accent);border-color:var(--accent);color:#1a1a1a;font-weight:700}
+  .calday.off{visibility:hidden}
+  .presetrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+  .presetrow .btn{padding:7px 12px;font-size:13px}
   details{margin-top:14px}
   summary{cursor:pointer;color:var(--muted)}
   footer{color:var(--muted);font-size:12px;margin-top:24px}
@@ -104,12 +115,16 @@
         <label class="opt"><input type="radio" name="attend" value="no"><span>Не смогу</span></label>
       </div>
 
-      <label>Какие даты вокруг Нового года тебе подходят? <span class="help">можно несколько</span></label>
-      <div class="opts" data-group="ng">
-        <label class="opt"><input type="checkbox" name="ng" value="dec"><span>30–31 декабря</span></label>
-        <label class="opt"><input type="checkbox" name="ng" value="jan"><span>1–3 января</span></label>
-        <label class="opt"><input type="checkbox" name="ng" value="other"><span>Другие даты</span></label>
+      <label>Какие дни подходят? <span class="help">нажми на дни в календаре, можно несколько</span></label>
+      <div class="presetrow">
+        <button class="btn sec" type="button" id="presetDec">30–31 дек</button>
+        <button class="btn sec" type="button" id="presetJan">1–3 янв</button>
+        <button class="btn sec" type="button" id="presetClear">Сбросить дни</button>
+      </div>
+      <div class="cal" id="calWrap"></div>
+      <div class="opts" data-group="ng" style="margin-top:12px">
         <label class="opt"><input type="checkbox" name="ng" value="any"><span>Мне в принципе удобно</span></label>
+        <label class="opt"><input type="checkbox" name="ng" value="other"><span>Другие даты</span></label>
       </div>
       <div id="ngDatesWrap" hidden>
         <label for="ngDates">Какие даты удобнее</label>
@@ -196,7 +211,13 @@
     </div>
 
     <div class="card">
-      <h2>Доступность в районе Нового года</h2>
+      <h2>По дням: какой день выбирают</h2>
+      <p class="muted">Дни, отмеченные в календаре, по убыванию популярности. Первый — лучший кандидат на дату встречи.</p>
+      <div class="tablewrap" id="tableDays"></div>
+    </div>
+
+    <div class="card">
+      <h2>Доступность: окна и помесячно</h2>
       <div class="tablewrap" id="tableNg"></div>
     </div>
 
@@ -281,7 +302,14 @@ function decodeAnswer(token){
 
 function normalize(r){
   if (!r || typeof r !== "object" || !r.name) return null;
-  const ng = Array.isArray(r.ng) ? r.ng.filter(v => ["dec","jan","other","any"].includes(v)) : [];
+  const ng = Array.isArray(r.ng) ? r.ng.filter(v => ["other","any"].includes(v)) : [];
+  let days = Array.isArray(r.days) ? r.days.filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v))) : [];
+  if (Array.isArray(r.ng)) {
+    // Старые ответы: dec = 30–31 дек, jan = 1–3 янв
+    if (r.ng.includes("dec")) days = days.concat(["2026-12-30", "2026-12-31"]);
+    if (r.ng.includes("jan")) days = days.concat(["2027-01-01", "2027-01-02", "2027-01-03"]);
+  }
+  days = [...new Set(days)].sort();
   return {
     id: String(r.id || ("k" + Date.now() + Math.random().toString(36).slice(2,7))),
     ts: Number(r.ts) || Date.now(),
@@ -291,6 +319,7 @@ function normalize(r){
     city: String(r.city || "").trim(),
     attend: ["yes","maybe","no"].includes(r.attend) ? r.attend : "maybe",
     ng: ng,
+    days: days,
     ngDates: String(r.ngDates || "").trim(),
     guests: ["0","1","2","unknown"].includes(String(r.guests)) ? String(r.guests) : "unknown",
     comment: String(r.comment || "").trim()
@@ -333,6 +362,63 @@ function mergeRecords(existing, incoming){
   return { list, added, updated };
 }
 
+/* ================= КАЛЕНДАРЬ: ДЕКАБРИ 2026 — ЯНВАРЬ 2027 ================= */
+const CAL_MONTHS = [
+  { y: 2026, m: 11, name: "Декабрь 2026" },
+  { y: 2027, m: 0,  name: "Январь 2027" }
+];
+const CAL_DOW = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const MONTH_NAMES = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+let selectedDays = new Set();
+
+function isoOf(y, m, d){
+  return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+}
+
+function dayLabel(iso){
+  const p = String(iso).split("-");
+  const y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+  return d + " " + MONTH_NAMES[m - 1] + (y !== 2026 ? " " + String(y).slice(2) : "");
+}
+
+function setDays(list){
+  selectedDays = new Set((list || []).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(String(v))));
+  renderCal();
+}
+
+function renderCal(){
+  const wrap = $("calWrap");
+  if (!wrap) return;
+  let html = "";
+  for (const mo of CAL_MONTHS) {
+    html += '<div class="calmonth"><h4>' + mo.name + '</h4><div class="calgrid">';
+    for (const d of CAL_DOW) html += '<div class="caldow">' + d + "</div>";
+    const firstDow = new Date(Date.UTC(mo.y, mo.m, 1)).getUTCDay();   // 0 = воскресенье
+    const offset = (firstDow + 6) % 7;                                 // сетка с понедельника
+    const daysInMonth = new Date(Date.UTC(mo.y, mo.m + 1, 0)).getUTCDate();
+    for (let i = 0; i < offset; i++) html += '<div class="calday off"></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = isoOf(mo.y, mo.m, d);
+      html += '<button type="button" class="calday' + (selectedDays.has(iso) ? " sel" : "") +
+              '" data-day="' + iso + '">' + d + "</button>";
+    }
+    html += "</div></div>";
+  }
+  wrap.innerHTML = html;
+}
+
+$("calWrap").addEventListener("click", (e) => {
+  const t = e && e.target;
+  const iso = t && t.dataset ? t.dataset.day : null;
+  if (!iso) return;
+  if (selectedDays.has(iso)) selectedDays.delete(iso); else selectedDays.add(iso);
+  renderCal();
+});
+
+$("presetDec").addEventListener("click", () => setDays(["2026-12-30", "2026-12-31"]));
+$("presetJan").addEventListener("click", () => setDays(["2027-01-01", "2027-01-02", "2027-01-03"]));
+$("presetClear").addEventListener("click", () => setDays([]));
+
 /* ================= АНКЕТА ================= */
 const form = $("form");
 
@@ -358,6 +444,7 @@ function readForm(){
     city: $("city").value,
     attend: attendInput ? attendInput.value : "",
     ng: ng,
+    days: [...selectedDays],
     ngDates: $("ngDates").value,
     guests: $("guests").value,
     comment: $("comment").value
@@ -373,6 +460,7 @@ function prefill(rec){
   const attend = form.querySelector('input[name=attend][value=' + rec.attend + ']');
   if (attend) attend.checked = true;
   form.querySelectorAll('input[name=ng]').forEach(i => { i.checked = rec.ng.includes(i.value); });
+  setDays(rec.days || []);
   $("ngDates").value = rec.ngDates;
   $("guests").value = rec.guests;
   $("comment").value = rec.comment;
@@ -447,6 +535,7 @@ $("refreshBtn").addEventListener("click", async () => {
 $("clearMine").addEventListener("click", () => {
   writeLS(CONFIG.myKey, []);
   form.reset();
+  setDays([]);
   toggleAuxFields();
   $("formErr").textContent = "Мой ответ стёрт на этом устройстве.";
   location.hash = "#/";
@@ -491,6 +580,7 @@ $("editBtn").addEventListener("click", () => {
 
 $("anotherBtn").addEventListener("click", () => {
   form.reset();
+  setDays([]);
   toggleAuxFields();
   $("formErr").textContent = "";
   $("viewThanks").hidden = true;
@@ -517,7 +607,24 @@ async function copyText(text){
 /* ================= ИТОГИ ================= */
 const ATTEND_LABEL = { yes: "Придёт", maybe: "Не решил(а)", no: "Не придёт" };
 const ATTEND_CLASS = { yes: "ok", maybe: "maybe", no: "no" };
-const NG_LABEL = { dec: "30–31 дек", jan: "1–3 янв", other: "другие даты", any: "в принципе удобно" };
+const NG_LABEL = { other: "другие даты", any: "в принципе удобно" };
+
+function ngText(r){
+  const parts = (r.days || []).map(dayLabel);
+  if (r.ng.includes("any")) parts.push("в принципе удобно");
+  if (r.ng.includes("other")) parts.push("другие даты" + (r.ngDates ? " (" + r.ngDates + ")" : ""));
+  return parts.join(", ");
+}
+
+// Счёт по дням: [[iso, [человека...]], ...] по убыванию популярности.
+function dayCounts(list){
+  const counts = new Map();
+  for (const r of list) for (const d of (r.days || [])) {
+    if (!counts.has(d)) counts.set(d, []);
+    counts.get(d).push(r);
+  }
+  return [...counts.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+}
 const KAL_LABEL = { yes: "Калининград", move: "Бываю / переезд", no: "Другой город" };
 
 function resultsList(){ return readLS(CONFIG.resultsKey, []).map(normalize).filter(Boolean); }
@@ -559,12 +666,12 @@ $("codesBtn").addEventListener("click", async () => {
 
 $("csvBtn").addEventListener("click", () => {
   const rows = [
-    ["Имя","Контакт","Калининград","Город","Придёт","Даты НГ","Удобные даты","Гостей","Комментарий","Дата ответа"]
+    ["Имя","Контакт","Калининград","Город","Придёт","Подходящие дни","Комментарий по датам","Гостей","Комментарий","Дата ответа"]
   ];
   for (const r of resultsList()) {
     rows.push([
       r.name, r.contact, KAL_LABEL[r.kal], r.city || (r.kal === "yes" ? "Калининград" : ""),
-      ATTEND_LABEL[r.attend], r.ng.map(v => NG_LABEL[v]).join(" + "), r.ngDates,
+      ATTEND_LABEL[r.attend], ngText(r), r.ngDates,
       r.guests === "unknown" ? "не знаю" : r.guests, r.comment, new Date(r.ts).toLocaleString("ru-RU")
     ]);
   }
@@ -603,7 +710,7 @@ function renderTable(rows, short){
       ["Контакт", r.contact],
       ["Где живёт", KAL_LABEL[r.kal] + (r.city ? " — " + r.city : "")],
       ["Придёт", ATTEND_LABEL[r.attend]],
-      ["Даты НГ", (r.ng.map(v => NG_LABEL[v]).join(", ") || "не указал") + (r.ngDates ? " (" + r.ngDates + ")" : "")],
+      ["Подходящие дни", ngText(r) || "не указал"],
       ["С кем", r.guests === "unknown" ? "не знает" : r.guests + " гост(я/ов)"],
       ["Комментарий", r.comment || "—"]
     ];
@@ -613,7 +720,7 @@ function renderTable(rows, short){
     "<tr><td>" + esc(r.name) + "</td><td>" + esc(r.contact) + "</td>" +
     "<td>" + esc(KAL_LABEL[r.kal] + (r.kal !== "yes" && r.city ? " — " + r.city : "")) + "</td>" +
     '<td><span class="tag ' + ATTEND_CLASS[r.attend] + '">' + ATTEND_LABEL[r.attend] + "</span></td>" +
-    "<td>" + esc((r.ng.map(v => NG_LABEL[v]).join(", ") || "—") + (r.ngDates ? " (" + r.ngDates + ")" : "")) + "</td>" +
+    "<td>" + esc(ngText(r) || "—") + "</td>" +
     "<td>" + esc(r.guests === "unknown" ? "?" : r.guests) + "</td></tr>"
   ).join("");
   return "<table>" + head + body + "</table>";
@@ -623,9 +730,9 @@ function renderResults(){
   const list = resultsList();
   const kal = list.filter(r => r.kal !== "no");
   const out = list.filter(r => r.kal === "no");
-  const dec = list.filter(r => r.ng.includes("dec") || r.ng.includes("any"));
-  const jan = list.filter(r => r.ng.includes("jan") || r.ng.includes("any"));
-  const anyDay = list.filter(r => r.ng.length > 0);
+  const counts = dayCounts(list);
+  const top = counts.length ? counts[0] : null;
+  const anyN = list.filter(r => r.ng.includes("any")).length;
   const yes = list.filter(r => r.attend === "yes");
   const maybe = list.filter(r => r.attend === "maybe");
   const no = list.filter(r => r.attend === "no");
@@ -638,32 +745,53 @@ function renderResults(){
     stat(no.length, "не придут"),
     stat(kal.length, "в Калининграде"),
     stat(out.length, "другие города"),
-    stat(dec.length, "могут 30–31 дек"),
-    stat(jan.length, "могут 1–3 янв"),
+    stat(top ? top[1].length : 0, top ? "лучший день: " + dayLabel(top[0]) : "лучший день: —"),
+    stat(anyN, "удобно в принципе"),
     stat(yes.length + guests, "мест с гостями (≈)")
   ].join("");
 
   $("tableKal").innerHTML = renderTable(kal, false);
   $("tableOut").innerHTML = renderTable(out, false);
+  $("tableDays").innerHTML = daysTable(list);
   $("tableNg").innerHTML = ngTable(list);
   $("tableAttend").innerHTML = renderTable([...yes, ...maybe, ...no], false);
   $("tableAll").innerHTML = renderTable(list, false);
   renderRoster();
 }
 
+// Таблица «по дням»: день, сколько человек, полоса популярности, кто именно.
+function daysTable(list){
+  const counts = dayCounts(list);
+  if (!counts.length) return '<p class="muted">Дни в календаре пока никто не отмечал.</p>';
+  const max = counts[0][1].length;
+  const rows = counts.map(([iso, people], i) => {
+    const pct = Math.max(Math.round(people.length / max * 100), 5);
+    const bar = '<div style="background:' + (i === 0 ? "var(--ok)" : "var(--accent2)") +
+      ';height:8px;border-radius:4px;width:' + pct + '%"></div>';
+    return "<tr><td>" + (i === 0 ? '<span class="tag ok">лидер</span> ' : "") + "<b>" + esc(dayLabel(iso)) + "</b></td>" +
+      "<td>" + people.length + " чел.</td>" +
+      "<td style='min-width:120px'>" + bar + "</td>" +
+      "<td>" + people.map(r => esc(r.name)).join(", ") + "</td></tr>";
+  }).join("");
+  return "<table><tr><th>День</th><th>Выбрали</th><th></th><th>Кто</th></tr>" + rows + "</table>";
+}
+
+// Окна по месяцам: декабрь, январь, «в принципе удобно», свободный текст, никто.
 function ngTable(list){
-  const groups = [
-    ["dec", "30–31 декабря"],
-    ["jan", "1–3 января"],
-    ["other", "Другие даты"],
-    ["none", "Даты не указаны"]
-  ];
-  const rows = groups.map(([g, label]) => {
-    const people = g === "none"
-      ? list.filter(r => !r.ng.length)
-      : list.filter(r => r.ng.includes(g) || (g !== "other" && r.ng.includes("any")));
+  const dec = list.filter(r => r.days.some(d => d.startsWith("2026-12")));
+  const jan = list.filter(r => r.days.some(d => d.startsWith("2027-01")));
+  const any = list.filter(r => r.ng.includes("any"));
+  const other = list.filter(r => r.ng.includes("other"));
+  const none = list.filter(r => !r.days.length && !r.ng.length);
+  const rows = [
+    ["Декабрь 2026", dec, false],
+    ["Январь 2027", jan, false],
+    ["В принципе удобно", any, false],
+    ["Другие даты (текст)", other, true],
+    ["Дни не указаны", none, false]
+  ].map(([label, people, withText]) => {
     return "<tr><td><b>" + label + "</b><br><span class='muted'>" + people.length + " чел.</span></td><td>" +
-      (people.map(r => esc(r.name) + (r.ngDates && g === "other" ? " (" + esc(r.ngDates) + ")" : "")).join(", ") || "—") +
+      (people.map(r => esc(r.name) + (withText && r.ngDates ? " (" + esc(r.ngDates) + ")" : "")).join(", ") || "—") +
       "</td></tr>";
   }).join("");
   return "<table><tr><th>Окно</th><th>Кто</th></tr>" + rows + "</table>";
@@ -747,6 +875,7 @@ if (!CONFIG.collectUrl) {
 }
 document.title = CONFIG.title + " — опрос";
 toggleAuxFields();
+renderCal();
 route();
 </script>
 </body>

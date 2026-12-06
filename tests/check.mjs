@@ -19,7 +19,7 @@ function mkInput(name, value) {
 const formInputs = [
   mkInput("kal", "yes"), mkInput("kal", "no"), mkInput("kal", "move"),
   mkInput("attend", "yes"), mkInput("attend", "maybe"), mkInput("attend", "no"),
-  mkInput("ng", "dec"), mkInput("ng", "jan"), mkInput("ng", "other"), mkInput("ng", "any")
+  mkInput("ng", "other"), mkInput("ng", "any")
 ];
 
 function formQueryAll(sel) {
@@ -74,7 +74,7 @@ const fetchMock = (url, opts) => fetchHolder.fn(url, opts);
 const harness = { api: {} };
 const run = new Function(
   "document", "window", "location", "localStorage", "navigator", "fetch", "harness",
-  src + "\n;harness.api={encodeAnswer,decodeAnswer,normalize,mergeRecords,parsePasted,csvCell,nameTokens,resultsList,renderResults,route,showThanks,sendToServer,loadFromServer,CONFIG,form};"
+  src + "\n;harness.api={encodeAnswer,decodeAnswer,normalize,mergeRecords,parsePasted,csvCell,nameTokens,resultsList,renderResults,route,showThanks,sendToServer,loadFromServer,setDays,dayCounts,dayLabel,renderCal,CONFIG,form};"
 );
 run(document, window, location, localStorage, navigator, fetchMock, harness);
 const api = harness.api;
@@ -105,7 +105,8 @@ check("длина кода приемлема для чата", code.length < 50
 check("декод вернул то же имя", back && back.name === "Иван Петров", back && back.name);
 check("декод вернул город", back && back.city === "Санкт-Петербург");
 check("декод вернул комментарий с кавычками", back && back.comment === "«Нужен зал» и экран");
-check("невалидное значение ng отброшено", back && back.ng.join(",") === "dec,other", back && back.ng.join(","));
+check("невалидное значение ng отброшено", back && back.ng.join(",") === "other", back && back.ng.join(","));
+check("старое dec превратилось в дни 30–31 дек", back && back.days.join(",") === "2026-12-30,2026-12-31", back && back.days.join(","));
 
 // 2. Плохие данные
 check("мусорный код -> null", decodeAnswer("VST1-%%%ne_kod") === null);
@@ -139,7 +140,7 @@ el("name").value = "Оля Иванова";
 el("contact").value = "@olya";
 formInputs.find(i => i.name === "kal" && i.value === "yes").checked = true;
 formInputs.find(i => i.name === "attend" && i.value === "yes").checked = true;
-formInputs.find(i => i.name === "ng" && i.value === "jan").checked = true;
+api.setDays(["2027-01-01", "2027-01-02"]);
 handlers["form:submit"]({ preventDefault() {} });
 const codeOut = el("codeOut").value;
 check("после отправки показан код", codeOut.startsWith(CONFIG.codePrefix) && codeOut.length > 20);
@@ -159,7 +160,8 @@ route();
 check("таблица «В Калининграде» содержит Олю", el("tableKal").innerHTML.includes("Оля"));
 check("таблица «Не в Калининграде» содержит Ригу", el("tableOut").innerHTML.includes("Рига"));
 check("статистика отрисована", el("stats").innerHTML.includes("в Калининграде") && el("stats").innerHTML.includes("придут"));
-check("НГ-таблица знает окно 1–3 января", el("tableNg").innerHTML.includes("1–3 января"));
+check("НГ-таблица знает про январь 2027", el("tableNg").innerHTML.includes("Январь 2027"));
+check("таблица по дням показывает 1 янв 27", el("tableDays").innerHTML.includes("1 янв 27"), el("tableDays").innerHTML.slice(0, 200));
 check("отказ показан тегом", el("tableAttend").innerHTML.includes("Не придёт"));
 check("счётчик «в Калининграде» = 1", /<b>1<\/b><span>в Калининграде/.test(el("stats").innerHTML), el("stats").innerHTML.slice(0, 200));
 
@@ -214,8 +216,7 @@ el("name").value = "Тест Автоприём";
 el("contact").value = "@auto";
 formInputs.find(i => i.name === "kal" && i.value === "yes").checked = true;
 formInputs.find(i => i.name === "attend" && i.value === "yes").checked = true;
-formInputs.find(i => i.name === "ng" && i.value === "dec").checked = true;
-formInputs.find(i => i.name === "ng" && i.value === "jan").checked = false;
+api.setDays(["2026-12-31"]);
 
 // Проходим полным путём: сабмит формы -> локальный резерв -> fetch -> экран «спасибо».
 handlers["form:submit"]({ preventDefault() {} });
@@ -270,6 +271,33 @@ check("ошибка чтения обработана", badRes.ok === false && b
 CONFIG.readUrl = "";
 const emptyRes = await api.loadFromServer();
 check("пустой readUrl -> empty", emptyRes.ok === false && emptyRes.empty === true);
+
+/* ================= НОВЫЕ ПРОВЕРКИ: календарь дней ================= */
+
+// 16. Календарь: 62 дня (31 дек + 31 янв), подписи, сортировка по популярности.
+api.renderCal();
+const calHtml = el("calWrap").innerHTML;
+const dayCells = (calHtml.match(/data-day="/g) || []).length;
+check("календарь нарисовал 62 дня", dayCells === 62, "ячеек: " + dayCells);
+check("календарь знает оба месяца", calHtml.includes("Декабрь 2026") && calHtml.includes("Январь 2027"));
+check("dayLabel форматирует как в приложении", api.dayLabel("2027-01-01") === "1 янв 27", api.dayLabel("2027-01-01"));
+check("dayLabel декабря без года", api.dayLabel("2026-12-30") === "30 дек", api.dayLabel("2026-12-30"));
+
+const calList = [
+  normalize({ name: "А", contact: "@a", days: ["2026-12-31"], attend: "yes" }),
+  normalize({ name: "Б", contact: "@b", days: ["2026-12-31", "2027-01-01"], attend: "yes" }),
+  normalize({ name: "В", contact: "@v", days: ["2027-01-02"], attend: "yes" })
+];
+const dc = api.dayCounts(calList);
+check("dayCounts сортирует по убыванию", dc[0][0] === "2026-12-31" && dc[0][1].length === 2, JSON.stringify(dc.map(x => [x[0], x[1].length])));
+
+// 17. Старые ответы jan -> 1–3 января (совместимость с уже отправленными кодами).
+const legacy = normalize({ name: "Легаси", contact: "@leg", ng: ["jan"], attend: "maybe" });
+check("старый jan -> 3 дня января", legacy.days.join(",") === "2027-01-01,2027-01-02,2027-01-03", legacy.days.join(","));
+check("старый dec+any -> дни и метка any", (() => {
+  const r = normalize({ name: "X", contact: "@x", ng: ["dec", "any"] });
+  return r.days.length === 2 && r.ng.join(",") === "any";
+})());
 
 console.log("\nИтог: " + pass + " пройдено, " + fail + " провалено.");
 process.exit(fail ? 1 : 0);

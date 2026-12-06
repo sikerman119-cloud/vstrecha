@@ -14,6 +14,11 @@
  *    (один адрес работает и на сохранение, и на чтение).
  * 7. Заново выложи index.html на GitHub Pages.
  *
+ * Если меняешь этот скрипт: «Развёртывания» → «Управлять развёртываниями» →
+ * «Изменить» (карандаш) → «Версия: Новая» → Развернуть. Адрес /exec не изменится.
+ *
+ * Удаление ответа: POST {"type":"delete","id":"..."} — удаляет строку с таким id.
+ *
  * Каждая новая строка ответов хранится в листе «Ответы» целиком (JSON),
  * плюс читаемые колонки: имя, контакт, калининград, придёт, даты.
  */
@@ -32,10 +37,24 @@ function getSheet_() {
   return sh;
 }
 
-// Сохранение ответа от анкеты (POST).
+// Сохранение ответа от анкеты (POST) и удаление по id.
 function doPost(e) {
   try {
     var body = JSON.parse(e.postData.contents);
+
+    if (body.type === 'delete') {
+      var shD = getSheet_();
+      var vals = shD.getDataRange().getValues();
+      var removed = 0;
+      for (var i = vals.length - 1; i >= 1; i--) {
+        try {
+          var old = JSON.parse(vals[i][10]);
+          if (old && old.id === body.id) { shD.deleteRow(i + 1); removed++; }
+        } catch (ignore) {}
+      }
+      return json_({ ok: true, removed: removed });
+    }
+
     var rec = body.rec || body;
     if (!rec || !rec.name) return json_({ ok: false, error: 'no name' });
 
@@ -47,8 +66,8 @@ function doPost(e) {
       rec.kal || '',
       rec.city || '',
       rec.attend || '',
-      (rec.ng || []).join(','),
-      rec.ngDates || '',
+      (rec.days || []).join(','),
+      [(rec.ng || []).join(','), rec.ngDates || ''].filter(Boolean).join(' '),
       String(rec.guests == null ? '' : rec.guests),
       rec.comment || '',
       JSON.stringify(rec)

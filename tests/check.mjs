@@ -63,7 +63,9 @@ class LS {
 }
 const localStorage = new LS();
 const sessionStorage = new LS();
-const location = { hash: "#/" };
+const location = { hash: "#/", pathname: "/vstrecha/", search: "" };
+const resetCalls = [];
+const history = { replaceState(a, b, url) { resetCalls.push(url); location.hash = ""; } };
 const window = { isSecureContext: false, addEventListener() {}, scrollTo() {} };
 const navigator = {};
 
@@ -74,10 +76,10 @@ const fetchMock = (url, opts) => fetchHolder.fn(url, opts);
 /* ---------- исполнение скрипта страницы ---------- */
 const harness = { api: {} };
 const run = new Function(
-  "document", "window", "location", "localStorage", "sessionStorage", "navigator", "fetch", "harness",
-  src + "\n;harness.api={encodeAnswer,decodeAnswer,normalize,mergeRecords,parsePasted,csvCell,nameTokens,resultsList,renderResults,route,showThanks,sendToServer,loadFromServer,setDays,dayCounts,dayLabel,renderCal,CONFIG,form};"
+  "document", "window", "location", "localStorage", "sessionStorage", "navigator", "fetch", "history", "harness",
+  src + "\n;harness.api={encodeAnswer,decodeAnswer,normalize,mergeRecords,parsePasted,csvCell,nameTokens,resultsList,renderResults,route,showThanks,sendToServer,loadFromServer,setDays,dayCounts,dayLabel,renderCal,startHashReset,CONFIG,form};"
 );
-run(document, window, location, localStorage, sessionStorage, navigator, fetchMock, harness);
+run(document, window, location, localStorage, sessionStorage, navigator, fetchMock, history, harness);
 const api = harness.api;
 
 /* ---------- проверки ---------- */
@@ -306,6 +308,21 @@ check("старый dec+any -> дни и метка any", (() => {
   const r = normalize({ name: "X", contact: "@x", ng: ["dec", "any"] });
   return r.days.length === 2 && r.ng.join(",") === "any";
 })());
+
+// 18. Старт по ссылке: всегда анкета, даже если в адресе остался #/results.
+localStorage.map.delete(CONFIG.myKey);
+localStorage.map.delete(CONFIG.resultsKey);
+el("viewThanks").hidden = true;
+location.hash = "#/results";
+api.startHashReset();
+check("при старте с #/results хэш сброшен", location.hash === "" && resetCalls.length === 1,
+  "hash='" + location.hash + "', вызовов replaceState: " + resetCalls.length);
+route();
+check("после сброса открыта анкета, а не вкладка организатора",
+  el("viewSurvey").hidden === false && el("viewResults").hidden === true);
+location.hash = "#/results";
+route();
+check("в сессии «Итоги» по-прежнему открываются по клику", el("viewResults").hidden === false);
 
 console.log("\nИтог: " + pass + " пройдено, " + fail + " провалено.");
 process.exit(fail ? 1 : 0);

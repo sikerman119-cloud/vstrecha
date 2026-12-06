@@ -871,6 +871,15 @@ function unlockOrg(){
 $("orgUnlockBtn").addEventListener("click", unlockOrg);
 $("orgPassInput").addEventListener("keydown", (e) => { if (e.key === "Enter") unlockOrg(); });
 
+/* При открытии ссылки всегда показываем анкету: если в адресе остался
+   #/results (например, ссылку скопировали со вкладки «Итоги»), сбрасываем его. */
+function startHashReset(){
+  if (location.hash.indexOf("#/results") === 0) {
+    try { history.replaceState(null, "", location.pathname + location.search); }
+    catch (e) { location.hash = "#/"; }
+  }
+}
+
 function route(){
   const h = location.hash;
   const isResults = h.startsWith("#/results");
@@ -914,6 +923,7 @@ if (!CONFIG.collectUrl) {
 document.title = CONFIG.title + " — опрос";
 toggleAuxFields();
 renderCal();
+startHashReset();
 route();
 </script>
 </body>
